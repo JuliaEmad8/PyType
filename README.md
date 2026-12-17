@@ -17,4 +17,15 @@
 
 **Start a Typing Test**
 ```bash
-python typectl.py test
+python3 pytype.py test
+```
+
+**View Lifetime Stats**
+```bash
+python3 pytype.py stats
+```
+
+**View Recent History**
+```bash
+python3 pytype.py history
+```

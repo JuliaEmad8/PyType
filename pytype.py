@@ -5,25 +5,25 @@ import json
 import os
 from datetime import datetime
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_WORDS_FILE = os.path.join(BASE_DIR, "words.txt")
+HISTORY_FILE = os.path.join(BASE_DIR, "history.json")
 
 
-def make_sentence_from_file(file_path='words.txt', length=35):
+def make_sentence_from_file(file_path=DEFAULT_WORDS_FILE, length=35):
     try:
-
         with open(file_path, 'r', encoding='utf-8') as file:
             words = file.read().split()
-
-            if not words:
-                return "The file is empty."
-
-            chosen_words = random.choices(words, k=length)
-
-            return " ".join(chosen_words).capitalize() + "."
-
     except FileNotFoundError:
-        return f"Error: Could not find the file '{file_path}'. Make sure it is in the same folder as this script."
+        print(f"Error: Could not find the file '{file_path}'. Make sure it is in the same folder as this script.")
+        return None
 
-        print(make_sentence_from_file())
+    if not words:
+        print(f"Error: '{file_path}' is empty.")
+        return None
+
+    chosen_words = random.choices(words, k=length)
+    return " ".join(chosen_words).capitalize() + "."
 
 
 
@@ -54,82 +54,97 @@ def calculate_accuracy(target_text, typed_text):
 
 def calculate_wpm(start_time, end_time, correct_chars):
     seconds_passed = end_time - start_time
-    minutes_passed = seconds_passed / 60
+    if seconds_passed <= 0:
+        wpm = 0.0
+    else:
+        minutes_passed = seconds_passed / 60
+        wpm = (correct_chars / 5) / minutes_passed
 
-    wpm = (correct_chars / 5) / minutes_passed
-    
     print(f"Your speed is {round(wpm, 2)} WPM")
     return wpm
 
+
+def load_history(filepath=HISTORY_FILE):
+    if not os.path.exists(filepath):
+        return []
+    try:
+        with open(filepath, 'r', encoding='utf-8') as file:
+            data = json.load(file)
+    except json.JSONDecodeError:
+        print(f"\nError: '{filepath}' contains invalid JSON.")
+        return None
+    if not isinstance(data, list):
+        print(f"\nError: '{filepath}' must contain a JSON list.")
+        return None
+    return data
+
+
 def save_result(wpm, accuracy):
-    filepath = "history.json"
-    
     current_time = datetime.now().strftime("%Y-%m-%d %H:%M")
-    
+
     new_record = {
         "date": current_time,
         "wpm": round(wpm, 2),
         "accuracy": round(accuracy, 2)
     }
-    
-    if os.path.exists(filepath):
 
-        with open(filepath, 'r') as file:
-            history_list = json.load(file)
-    else:
-
-        history_list = []
-        
+    history_list = load_history()
+    if history_list is None:
+        return
 
     history_list.append(new_record)
-    
-    with open(filepath, 'w') as file:
-        json.dump(history_list, file, indent=4)
-        
-    print("\nResult saved to history!")
 
+    with open(HISTORY_FILE, 'w', encoding='utf-8') as file:
+        json.dump(history_list, file, indent=4)
+
+    print("\nResult saved to history!")
 
 
 def run_test(time_limit=None):
     target_text = make_sentence_from_file()
+    if not target_text:
+        return
 
     BOLD = '\033[1m'
-    CYAN = '\033[96m' 
+    CYAN = '\033[96m'
     RESET = '\033[0m'
-    
+
     print("\n" + "="*40)
     print(" TYPECTL - TYPING TEST")
     print("="*40)
-    
-    input("\nPress [ENTER] when you are ready to start typing...")
-    
-    start_time = time.time()
-    
-    print(f"\n  {BOLD}{CYAN}{target_text}{RESET}\n")    
-    typed_text = input("-> ")
-    
-    end_time = time.time()
-    
+
+    try:
+        input("\nPress [ENTER] when you are ready to start typing...")
+        print(f"\n  {BOLD}{CYAN}{target_text}{RESET}\n")
+        start_time = time.monotonic()
+        typed_text = input("-> ")
+        end_time = time.monotonic()
+    except (KeyboardInterrupt, EOFError):
+        print("\nTest cancelled.")
+        return
+
+    if not typed_text.strip():
+        print("\nTest cancelled (no input).")
+        return
+
     accuracy, correct_words, correct_chars = calculate_accuracy(target_text, typed_text)
-    
+
     print("\n--- RESULTS ---")
     wpm = calculate_wpm(start_time, end_time, correct_chars)
     print(f"Your accuracy is {round(accuracy, 2)}%")
-    
+
     save_result(wpm, accuracy)
 
 
 def show_stats():
-    filepath = "history.json"
-    
-    if not os.path.exists(filepath):
+    if not os.path.exists(HISTORY_FILE):
         print("\nNo history found! Take a typing test first to generate some stats.")
         return
-        
-    with open(filepath, 'r') as file:
-        history_list = json.load(file)
-        
-    if len(history_list) == 0:
+
+    history_list = load_history()
+    if history_list is None:
+        return
+    if not history_list:
         print("\nYour history is empty! Take a test first.")
         return
 
@@ -152,16 +167,14 @@ def show_stats():
     print("="*40 + "\n")
 
 def show_history():
-    filepath = "history.json"
-    
-    if not os.path.exists(filepath):
+    if not os.path.exists(HISTORY_FILE):
         print("\nNo history found! Take a typing test first.")
         return
-        
-    with open(filepath, 'r') as file:
-        history_list = json.load(file)
-        
-    if len(history_list) == 0:
+
+    history_list = load_history()
+    if history_list is None:
+        return
+    if not history_list:
         print("\nYour history is empty! Take a test first.")
         return
         
